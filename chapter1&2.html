@@ -1,0 +1,564 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Girl on Stage</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;padding:12px;
+ display:flex;justify-content:center;align-items:center;
+ background:#11101b;color:#fff8f5;
+ font-family:Arial,sans-serif;
+}
+.game{
+ width:100%;max-width:820px;
+ background:#1c1928;border:1px solid #51415c;
+ border-radius:14px;overflow:hidden;
+ box-shadow:0 15px 50px #0008;
+}
+header,footer{
+ padding:13px 18px;background:#272234;
+ display:flex;justify-content:space-between;
+ align-items:center;
+}
+.logo{color:#f3afc4;font-weight:bold;letter-spacing:2px}
+#chapterLabel{font-size:12px;color:#c5b5cb}
+.scene{
+ height:280px;display:flex;
+ justify-content:center;align-items:center;
+ position:relative;
+ background:linear-gradient(#343a60,#9b7890 70%,#302b43);
+}
+.scene.school{background:linear-gradient(#394969,#a17c91 70%,#302b43)}
+.scene.night{background:linear-gradient(#10162e,#414065 70%,#252038)}
+.scene.college{background:linear-gradient(#75899a,#b5a3a5 70%,#394a47)}
+.scene.chat{background:linear-gradient(135deg,#242b43,#644b65)}
+.art{font-size:90px;text-shadow:0 8px 20px #0007}
+.caption{
+ position:absolute;bottom:12px;left:15px;
+ font-size:12px;letter-spacing:2px;
+}
+.content{padding:22px}
+.progress{height:4px;background:#41394c;margin-bottom:18px}
+#bar{height:100%;width:0;background:#f3afc4;transition:.2s}
+.speaker{color:#f3afc4;font-size:13px;font-weight:bold;margin-bottom:10px}
+.dialogue{font-size:16px;line-height:1.8;min-height:95px;white-space:pre-line}
+.choices{display:grid;gap:10px;margin-top:16px}
+.choice{
+ width:100%;text-align:left;padding:13px;
+ border:1px solid #67516e;border-radius:9px;
+ background:#30283d;color:white;font-size:14px;
+ cursor:pointer;
+}
+.choice:hover{background:#49384e;border-color:#f3afc4}
+button:disabled{opacity:.5;cursor:default}
+.next{
+ display:block;margin:20px 0 0 auto;
+ padding:12px 24px;border:0;border-radius:8px;
+ background:#f3afc4;color:#241722;font-weight:bold;
+ cursor:pointer;font-size:15px;
+}
+.next:disabled{opacity:.4}
+footer{font-size:12px;color:#b9adc4}
+.hidden{display:none!important}
+.screen{
+ padding:45px 22px;text-align:center;
+ background:linear-gradient(145deg,#30283e,#191724);
+}
+.screen h1{
+ color:#ffd1df;font-size:clamp(32px,7vw,52px);
+ margin:12px 0;font-family:Georgia,serif;
+}
+.screen p{color:#d0c5d5;line-height:1.8}
+.primary{
+ padding:14px 26px;background:#f3afc4;
+ color:#251923;border:0;border-radius:8px;
+ font-weight:bold;font-size:16px;cursor:pointer;
+}
+@media(max-width:550px){
+ body{padding:0;align-items:flex-start}
+ .game{border-radius:0;min-height:100vh}
+ .scene{height:230px}
+ .art{font-size:70px}
+ .content{padding:17px}
+ .dialogue{font-size:15px}
+}
+</style>
+</head>
+<body>
+
+<div class="game">
+
+<header>
+ <span class="logo">AFTER THE BELL</span>
+ <span id="chapterLabel">A STORY ABOUT TIMING</span>
+</header>
+
+<section id="titleScreen" class="screen">
+ <p> A COMING-OF-AGE VISUAL NOVEL </p>
+ <h1>The Girl<br>On Stage</h1>
+ <p>
+ Nine years ago, one skipped class changed everything.
+ A presentation, a conversation, and a girl you would never forget.
+ </p>
+ <p>Friendship · Medicine · First Love</p>
+ <button class="primary" onclick="startGame()">START STORY</button>
+</section>
+
+<section id="gameScreen" class="hidden">
+
+ <div class="scene school" id="scene">
+  <div class="art" id="art">🏫</div>
+  <div class="caption" id="caption"></div>
+ </div>
+
+ <div class="content">
+  <div class="progress"><div id="bar"></div></div>
+  <div class="speaker" id="speaker">NARRATOR</div>
+  <div class="dialogue" id="dialogue"></div>
+  <div class="choices" id="choices"></div>
+  <button class="next hidden" id="next" onclick="advance()">CONTINUE →</button>
+ </div>
+
+</section>
+
+<section id="endScreen" class="screen hidden">
+ <p>STORY COMPLETE</p>
+ <h1>To Be Continued...</h1>
+ <p id="ending"></p>
+ <button class="primary" onclick="restartGame()">PLAY AGAIN</button>
+</section>
+
+<footer>
+ <span>THE GIRL ON STAGE</span>
+ <span id="affection">♡ 0</span>
+</footer>
+
+</div>
+
+<script>
+"use strict";
+
+const $=id=>document.getElementById(id);
+
+let index=0;
+let affection=0;
+let waiting=false;
+let choiceMade=false;
+
+const story=[
+
+{
+ chapter:"CHAPTER 1 · NINE YEARS AGO",
+ scene:"school",art:"🏫🎤",
+ caption:"Monday · School Auditorium",
+ speaker:"NARRATOR",
+ text:"Nine years ago.\n\nClass 12. A Monday morning.\n\nYour chemistry teacher had announced a surprise revision test. Unfortunately, you had absolutely no intention of attending it.\n\nThere was a presentation happening in the school auditorium. It sounded much more interesting.",
+ choices:[
+  ["Skip chemistry and attend the presentation.",2,"You quietly slipped out of class and headed towards the auditorium."],
+  ["Stay in class and study.",0,"You tried to concentrate on chemistry. But your attention kept wandering."]
+ ]
+},
+
+{
+ scene:"school",art:"👩🏻‍🏫🎤",
+ caption:"The Auditorium",
+ speaker:"NARRATOR",
+ text:"You entered the auditorium just as a girl stepped onto the stage.\n\nShe was around your age, dressed neatly in her school uniform. A presentation remote in one hand, a microphone in the other.\n\nHer name appeared on the screen:\n\nHUDA ANJUM\n\nTOPIC: DRUG ABUSE — A SILENT EPIDEMIC.",
+ next:true
+},
+
+{
+ scene:"school",art:"📊",
+ caption:"The Presentation",
+ speaker:"Hudu",
+ text:"\"Drug abuse isn't simply about bad decisions. Addiction is a complex medical and psychological condition.\"\n\nHer voice was steady. Her slides were organised. She spoke about dependence, risk factors, rehabilitation and prevention.\n\nYou found yourself paying attention.",
+ next:true
+},
+
+{
+ scene:"school",art:"🎤",
+ caption:"The Presentation",
+ speaker:"Hudu",
+ text:"\"People struggling with addiction need treatment, understanding and support — not just judgement.\"\n\nThe auditorium fell silent for a moment.\n\nThen the applause began.",
+ next:true
+},
+
+{
+ scene:"school",art:"🙋",
+ caption:"Question and Answer Session",
+ speaker:"NARRATOR",
+ text:"The teacher invited questions.\n\nYou hadn't planned on participating. But something about her presentation made you raise your hand.",
+ choices:[
+  ["Ask about the neurological basis of addiction.",2,"\"That's a good question,\" she said. \"Dopamine pathways play a major role, particularly the mesolimbic pathway.\""],
+  ["Ask about rehabilitation programmes.",1,"She explained the importance of counselling, medical treatment and long-term support."],
+  ["Stay quiet and listen.",0,"You decided to listen. There was something captivating about the way she explained things."]
+ ]
+},
+
+{
+ scene:"school",art:"🌸",
+ caption:"After the Presentation",
+ speaker:"Hudu",
+ text:"As the audience began leaving, you found yourself near the stage.\n\nShe was packing her laptop and collecting her notes.\n\n\"Hey,\" she said, noticing you. \"You were in the audience, right?\"",
+ choices:[
+  ["\"Your presentation was really good.\"",2,"\"Thank you! I was nervous, honestly.\" She smiled."],
+  ["\"That dopamine explanation was interesting.\"",2,"Her eyes lit up. \"I spent ages researching that part!\""],
+  ["\"I skipped chemistry for this.\"",1,"She laughed. \"That's a very expensive compliment. Hope you don't get caught.\""]
+ ]
+},
+
+{
+ scene:"school",art:"🤝",
+ caption:"A New Introduction",
+ speaker:"Hudu",
+ text:"\"By the way, I'm Hudu.\"\n\nShe extended her hand.\n\nYou introduced yourself. For a few seconds, neither of you seemed particularly interested in ending the conversation.",
+ choices:[
+  ["Ask for her number to discuss the topic.",2,"\"Sure! But only if you promise not to send me chemistry questions.\""],
+  ["Ask if she has more presentations planned.",1,"\"Maybe! I'll tell you if I do.\""],
+  ["Wish her luck and leave.",0,"You said goodbye, wondering if you should have stayed longer."]
+ ]
+},
+
+{
+ scene:"night",art:"📱",
+ caption:"That Evening · 8:42 PM",
+ speaker:"NARRATOR",
+ text:"Your phone buzzed.\n\nAn unknown number.\n\n\"Hey! It's Hudu. Hope I'm not disturbing you.\"\n\nYou stared at the screen for a little longer than necessary.",
+ choices:[
+  ["\"Not at all! How's the presentation champion?\"",2,"\"HAHA. Please don't call me that. I'm still recovering from stage fright.\""],
+  ["\"Hey! Nice to hear from you.\"",1,"\"You too! Did you reach home safely?\""],
+  ["\"Maybe I was hoping you'd text.\"",3,"\"Oh? That's a bold answer. 😂\""]
+ ]
+},
+
+{
+ chapter:"CHAPTER 1 · THE MONTH THAT FOLLOWED",
+ scene:"chat",art:"💬",
+ caption:"Week 1 · Tuesday",
+ speaker:"Hudu · TEXT MESSAGE",
+ text:"\"Good morning! Did you survive your chemistry test?\"\n\nThe conversation from the previous night had somehow continued into the morning.",
+ choices:[
+  ["\"Barely. Organic chemistry has personal issues with me.\"",2,"\"HAHAHA. Maybe you should apologise to it.\""],
+  ["\"Yes. How's your day going?\"",1,"\"Pretty good! Just a mountain of assignments.\""]
+ ]
+},
+
+{
+ scene:"chat",art:"🎵",
+ caption:"Week 1 · Friday",
+ speaker:"Hudu",
+ text:"\"Important question. What's your favourite song?\"\n\nThe conversation had moved from academics to music, movies and random things.",
+ choices:[
+  ["Share your favourite song.",2,"\"WAIT. I LOVE THIS SONG TOO. We might actually get along.\""],
+  ["Ask her to recommend something.",1,"\"Okay, I'll make you a playlist. But you have to rate it honestly.\""]
+ ]
+},
+
+{
+ scene:"night",art:"🌙",
+ caption:"Week 2 · Sunday",
+ speaker:"NARRATOR",
+ text:"11:38 PM.\n\nYou were supposed to be studying.\n\nInstead, you had been texting Hudu for almost two hours.\n\nAnother message arrived.",
+ choices:[
+  ["\"Don't you ever sleep?\"",1,"\"I was going to ask you the same thing 😂\""],
+  ["\"I'm actually enjoying this conversation.\"",3,"\"Me too. I was hoping you'd say that.\""],
+  ["\"We should probably sleep. School tomorrow.\"",1,"\"Fine. Goodnight! Don't stay up too late.\""]
+ ]
+},
+
+{
+ scene:"chat",art:"📚",
+ caption:"Week 3 · Wednesday",
+ speaker:"Hudu",
+ text:"\"Can I ask you something? What do you want to do after school? Like, genuinely. Not what everyone expects you to say.\"",
+ choices:[
+  ["\"Medicine. I want to become a doctor.\"",2,"\"That's amazing. I've thought about medicine too. I love biology.\""],
+  ["\"I'm still figuring things out.\"",1,"\"That's okay. We don't have to have everything planned at seventeen.\""],
+  ["\"I want to make my parents proud.\"",2,"\"I understand that feeling more than you know.\""]
+ ]
+},
+
+{
+ scene:"night",art:"🌧️",
+ caption:"Week 3 · Friday",
+ speaker:"Hudu",
+ text:"\"Sometimes I feel like everyone expects me to be perfect. Good marks, good college, good career. What if I mess everything up?\"",
+ choices:[
+  ["\"You don't have to be perfect. You're allowed to make mistakes.\"",3,"\"Thank you. I think I needed to hear that.\""],
+  ["\"You'll do great. You're hardworking.\"",2,"\"That's sweet of you to say.\""],
+  ["\"We can figure things out one step at a time.\"",3,"\"Together?\""]
+ ]
+},
+
+{
+ scene:"chat",art:"💌",
+ caption:"Week 4 · Monday",
+ speaker:"NARRATOR",
+ text:"It had been almost a month since the presentation.\n\nMorning greetings. Random updates. Shared jokes. Late-night discussions.\n\nYou were beginning to look forward to your phone lighting up.",
+ choices:[
+  ["Tell her talking to her is the best part of your day.",3,"\"That's actually really cute. Talking to you has become a habit for me too.\""],
+  ["Ask if she'd like to meet after school.",2,"\"I'd like that! Maybe we could get something to eat.\""],
+  ["Keep the conversation casual.",1,"\"Anyway, did you finish your biology homework? 😂\""]
+ ]
+},
+
+{
+ scene:"night",art:"✨",
+ caption:"The End of the Month",
+ speaker:"NARRATOR",
+ text:"Thirty days.\n\nOne presentation. Hundreds of messages.\n\nYou still hadn't figured out what this was. Friendship, perhaps. Something more, maybe.\n\nBut you knew one thing: you didn't want the conversations to end.",
+ next:true
+},
+
+{
+ chapter:"CHAPTER 2 · THE NEXT CHAPTER",
+ scene:"college",art:"📄",
+ caption:"Two Years Later · Examination Results",
+ speaker:"NARRATOR",
+ text:"Time moved forward.\n\nSchool ended. Entrance examinations came and went.\n\nYou had both attempted the medical entrance examination. Neither of you got the result you had hoped for.\n\nAfter many conversations with your families, you both decided to take a drop year.",
+ next:true
+},
+
+{
+ scene:"night",art:"📱",
+ caption:"The Drop Year",
+ speaker:"Hudu · TEXT MESSAGE",
+ text:"\"So... we're officially doing this? Another year of NEET preparation?\"\n\nHer message arrived late in the evening. You knew how much pressure she was under.",
+ choices:[
+  ["\"We'll make it. One year. Full effort.\"",2,"\"I like that confidence. Let's promise to keep each other motivated.\""],
+  ["\"I'm scared of wasting another year.\"",2,"\"Me too. But at least we're giving ourselves another chance.\""],
+  ["\"Daily study updates. No excuses.\"",1,"\"Deal. I'll be checking your progress. 😂\""]
+ ]
+},
+
+{
+ scene:"night",art:"📚",
+ caption:"The Drop Year · Months Later",
+ speaker:"NARRATOR",
+ text:"The year was difficult.\n\nMock tests. Revision schedules. Long study hours. Self-doubt.\n\nSome days you motivated her. Some days she motivated you.\n\nThere were days when neither of you felt like studying, and somehow a simple conversation made things easier.",
+ next:true
+},
+
+{
+ scene:"college",art:"📱",
+ caption:"Examination Results",
+ speaker:"Hudu",
+ text:"Your phone rang.\n\n\"CHECK YOUR RESULT!\" she said excitedly.\n\nYou opened the result portal. Your heart was beating faster than it had during any examination.",
+ choices:[
+  ["Open the result immediately.",2,"You refreshed the page. Your score was better. Much better. You had done it!"]
+ ]
+},
+
+{
+ scene:"college",art:"🎉",
+ caption:"The Result",
+ speaker:"NARRATOR",
+ text:"You had qualified for a medical seat.\n\nThen another message arrived.\n\n\"I GOT IN TOO!!!\"\n\nTwo years of uncertainty had finally led somewhere.",
+ next:true
+},
+
+{
+ scene:"college",art:"📄",
+ caption:"Counselling Day",
+ speaker:"NARRATOR",
+ text:"A few weeks later, the college allotment results were released.\n\nYou opened your allotment letter.\n\nThen Hudu messaged:\n\n\"WAIT. Which college did you get?\"",
+ choices:[
+  ["Send her your allotment screenshot.",2,"\"NO WAY. NO ACTUAL WAY. LOOK AT MY SCREENSHOT.\""],
+  ["Ask her college first.",2,"\"Same college. Same batch. I'M NOT JOKING.\""]
+ ]
+},
+
+{
+ scene:"college",art:"🏛️",
+ caption:"First Day · Medical College",
+ speaker:"NARRATOR",
+ text:"The campus was enormous.\n\nFreshers walked around with their admission documents. Parents took photographs. Seniors watched the new batch arrive.\n\nYou stood near the entrance, checking your phone.\n\nThen you heard a familiar voice.",
+ next:true
+},
+
+{
+ scene:"college",art:"🌸",
+ caption:"A Familiar Voice",
+ speaker:"Hudu",
+ text:"\"Excuse me, are you looking for someone?\"\n\nYou turned around.\n\nHudu stood a few steps away, smiling.\n\nThe same girl from the school auditorium. Only now, you were both wearing the same medical college ID cards.",
+ choices:[
+  ["\"I think I just found the person I was waiting for.\"",3,"She laughed. \"That was surprisingly smooth. Did you rehearse it?\""],
+  ["\"Look at us. We actually made it!\"",2,"\"We really did. I still can't believe we're here.\""],
+  ["\"So, Dr. Hudu... ready for anatomy?\"",2,"\"Don't remind me. I've heard the first-year horror stories.\""]
+ ]
+},
+
+{
+ scene:"college",art:"☕",
+ caption:"The Campus Café",
+ speaker:"Hudu",
+ text:"You both walked towards the campus café.\n\n\"You know,\" she said, \"if you hadn't skipped chemistry that day, we might never have met.\"\n\nShe smiled.\n\n\"Funny how life works, isn't it?\"",
+ choices:[
+  ["\"Best chemistry class I ever skipped.\"",3,"She burst out laughing. \"Please don't let our chemistry professors hear that.\""],
+  ["\"Some accidents turn into the best memories.\"",3,"She looked at you for a moment. \"I think so too.\""],
+  ["\"Now we have years of lectures to survive together.\"",2,"\"That's a lot of anatomy to survive together.\""]
+ ]
+},
+
+{
+ scene:"night",art:"🌆",
+ caption:"A New Beginning",
+ speaker:"NARRATOR",
+ text:"The evening sun settled behind the medical college buildings.\n\nNine years ago, you had walked into an auditorium to avoid a chemistry class.\n\nToday, you were standing beside the same girl, about to begin the journey towards becoming doctors.\n\nYou didn't know what the future held.\n\nBut for once, you were looking forward to finding out.",
+ next:true
+}
+
+];
+
+// =============================
+// DISPLAY CURRENT SCENE
+// =============================
+
+function renderScene(){
+
+ const s=story[index];
+
+ $("chapterLabel").textContent=
+  s.chapter||"THE GIRL ON STAGE";
+
+ $("scene").className="scene "+s.scene;
+ $("art").textContent=s.art;
+ $("caption").textContent=s.caption;
+ $("speaker").textContent=s.speaker;
+ $("dialogue").textContent=s.text;
+
+ $("bar").style.width=
+  ((index+1)/story.length*100)+"%";
+
+ $("affection").textContent="♡ "+affection;
+
+ $("choices").innerHTML="";
+ $("next").classList.add("hidden");
+
+ waiting=false;
+
+ if(s.choices){
+
+  s.choices.forEach(choice=>{
+
+   const button=document.createElement("button");
+   button.className="choice";
+   button.textContent=choice[0];
+
+   button.onclick=()=>selectChoice(choice);
+
+   $("choices").appendChild(button);
+
+  });
+
+ }else{
+
+  $("next").classList.remove("hidden");
+
+ }
+
+}
+
+// =============================
+// CHOICE HANDLER
+// =============================
+
+function selectChoice(choice){
+
+ if(waiting)return;
+
+ waiting=true;
+
+ affection+=choice[1];
+
+ $("speaker").textContent="NARRATOR";
+ $("dialogue").textContent=choice[2];
+
+ $("choices").innerHTML="";
+ $("next").classList.remove("hidden");
+
+ $("affection").textContent="♡ "+affection;
+
+}
+
+// =============================
+// NEXT SCENE
+// =============================
+
+function advance(){
+
+ if(!waiting && story[index].choices)return;
+
+ index++;
+
+ if(index>=story.length){
+  finishGame();
+  return;
+ }
+
+ renderScene();
+
+}
+
+// =============================
+// START
+// =============================
+
+function startGame(){
+
+ index=0;
+ affection=0;
+
+ $("titleScreen").classList.add("hidden");
+ $("endScreen").classList.add("hidden");
+ $("gameScreen").classList.remove("hidden");
+
+ renderScene();
+
+}
+
+// =============================
+// ENDING
+// =============================
+
+function finishGame(){
+
+ $("gameScreen").classList.add("hidden");
+ $("endScreen").classList.remove("hidden");
+
+ let ending;
+
+ if(affection>=42){
+  ending="Your bond grew stronger through every conversation and shared challenge. Perhaps this is the beginning of something special.";
+ }else if(affection>=25){
+  ending="You built a meaningful friendship. There is still so much to discover about each other.";
+ }else{
+  ending="Your story is only beginning. There will be many more chances to get closer.";
+ }
+
+ $("ending").textContent=
+  ending+"\n\nChapter 2 complete. The medical college years await.";
+
+}
+
+// =============================
+// RESTART
+// =============================
+
+function restartGame(){
+
+ $("endScreen").classList.add("hidden");
+ $("titleScreen").classList.remove("hidden");
+
+ index=0;
+ affection=0;
+
+}
+
+</script>
+</body>
+</html>
